@@ -1,24 +1,23 @@
-from itertools import count
-
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import (
+    APIRouter,
+    HTTPException,
+    Query,
+    Response
+)
 
 from app.schemas.expense import (
     ExpenseCreate,
-    ExpenseResponse
+    ExpenseResponse,
+    ExpenseSummary
 )
+
+from app.services import expense_service
 
 
 router = APIRouter(
     prefix="/api/v1/expenses",
     tags=["Expenses"]
 )
-
-
-# Temporary in-memory storage
-expenses: dict[int, ExpenseResponse] = {}
-
-# Generate unique IDs during this server session
-expense_ids = count(1)
 
 
 # CREATE EXPENSE
@@ -29,26 +28,33 @@ expense_ids = count(1)
 )
 def create_expense(expense: ExpenseCreate):
 
-    expense_id = next(expense_ids)
-
-    new_expense = ExpenseResponse(
-        id=expense_id,
-        **expense.model_dump()
-    )
-
-    expenses[expense_id] = new_expense
-
-    return new_expense
+    return expense_service.create_expense(expense)
 
 
-# GET ALL EXPENSES
+# GET ALL EXPENSES WITH OPTIONAL FILTER
 @router.get(
     "",
     response_model=list[ExpenseResponse]
 )
-def get_all_expenses():
+def get_all_expenses(
+    category: str | None = Query(
+        default=None,
+        min_length=1,
+        max_length=50
+    )
+):
 
-    return list(expenses.values())
+    return expense_service.list_expenses(category)
+
+
+# GET FINANCIAL SUMMARY
+@router.get(
+    "/summary",
+    response_model=ExpenseSummary
+)
+def get_summary():
+
+    return expense_service.get_summary()
 
 
 # GET SPECIFIC EXPENSE
@@ -58,13 +64,15 @@ def get_all_expenses():
 )
 def get_expense(expense_id: int):
 
-    if expense_id not in expenses:
+    expense = expense_service.get_expense(expense_id)
+
+    if expense is None:
         raise HTTPException(
             status_code=404,
             detail="Expense not found"
         )
 
-    return expenses[expense_id]
+    return expense
 
 
 # UPDATE EXPENSE
@@ -77,20 +85,18 @@ def update_expense(
     expense: ExpenseCreate
 ):
 
-    if expense_id not in expenses:
+    updated = expense_service.update_expense(
+        expense_id,
+        expense
+    )
+
+    if updated is None:
         raise HTTPException(
             status_code=404,
             detail="Expense not found"
         )
 
-    updated_expense = ExpenseResponse(
-        id=expense_id,
-        **expense.model_dump()
-    )
-
-    expenses[expense_id] = updated_expense
-
-    return updated_expense
+    return updated
 
 
 # DELETE EXPENSE
@@ -100,12 +106,11 @@ def update_expense(
 )
 def delete_expense(expense_id: int):
 
-    if expense_id not in expenses:
+    if not expense_service.delete_expense(expense_id):
+
         raise HTTPException(
             status_code=404,
             detail="Expense not found"
         )
-
-    del expenses[expense_id]
 
     return Response(status_code=204)

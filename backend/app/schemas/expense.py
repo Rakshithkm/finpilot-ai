@@ -21,3 +21,10 @@ class ExpenseCreate(BaseModel):
     
 class ExpenseResponse(ExpenseCreate):
     id: int
+    
+class ExpenseSummary(BaseModel):
+    total_expenses: Decimal
+    transaction_count: int
+    average_expense: Decimal
+    highest_expense: Decimal
+    category_breakdown: dict[str, Decimal]
