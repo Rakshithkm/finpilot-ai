@@ -1,5 +1,8 @@
 from decimal import Decimal, ROUND_HALF_UP
 from itertools import count
+from datetime import date
+from typing import Literal
+from app.schemas.expense import ExpensePage
 
 from app.schemas.expense import (
     ExpenseCreate,
@@ -98,4 +101,93 @@ def get_summary() -> ExpenseSummary:
         average_expense=average,
         highest_expense=highest,
         category_breakdown=category_breakdown
+    )
+    
+def search_expenses(
+    category: str | None = None,
+    search: str | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    min_amount: Decimal | None = None,
+    max_amount: Decimal | None = None,
+    sort_by: Literal[
+        "expense_date", "amount", "title", "id"
+    ] = "expense_date",
+    sort_order: Literal["asc", "desc"] = "desc",
+    page: int = 1,
+    page_size: int = 10
+) -> ExpensePage:
+
+    records = list_expenses(category)
+
+    # Search by title or description
+    if search is not None:
+        keyword = search.strip().casefold()
+
+        records = [
+            expense for expense in records
+            if keyword in expense.title.casefold()
+            or keyword in expense.description.casefold()
+        ]
+
+    # Filter by start date
+    if start_date is not None:
+        records = [
+            expense for expense in records
+            if expense.expense_date >= start_date
+        ]
+
+    # Filter by end date
+    if end_date is not None:
+        records = [
+            expense for expense in records
+            if expense.expense_date <= end_date
+        ]
+
+    # Filter by minimum amount
+    if min_amount is not None:
+        records = [
+            expense for expense in records
+            if expense.amount >= min_amount
+        ]
+
+    # Filter by maximum amount
+    if max_amount is not None:
+        records = [
+            expense for expense in records
+            if expense.amount <= max_amount
+        ]
+
+    # Sorting
+    sort_keys = {
+        "expense_date": lambda e: e.expense_date,
+        "amount": lambda e: e.amount,
+        "title": lambda e: e.title.casefold(),
+        "id": lambda e: e.id
+    }
+
+    records.sort(
+        key=lambda e: (sort_keys[sort_by](e), e.id),
+        reverse=(sort_order == "desc")
+    )
+
+    # Pagination
+    total = len(records)
+
+    offset = (page - 1) * page_size
+
+    paginated_records = records[
+        offset:offset + page_size
+    ]
+
+    total_pages = (
+        total + page_size - 1
+    ) // page_size
+
+    return ExpensePage(
+        items=paginated_records,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages
     )

@@ -1,3 +1,7 @@
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
 from fastapi import (
     APIRouter,
     HTTPException,
@@ -8,7 +12,8 @@ from fastapi import (
 from app.schemas.expense import (
     ExpenseCreate,
     ExpenseResponse,
-    ExpenseSummary
+    ExpenseSummary,
+    ExpensePage
 )
 
 from app.services import expense_service
@@ -31,20 +36,93 @@ def create_expense(expense: ExpenseCreate):
     return expense_service.create_expense(expense)
 
 
-# GET ALL EXPENSES WITH OPTIONAL FILTER
+# GET ALL EXPENSES WITH FILTERING, SORTING AND PAGINATION
 @router.get(
     "",
-    response_model=list[ExpenseResponse]
+    response_model=ExpensePage
 )
 def get_all_expenses(
+
     category: str | None = Query(
         default=None,
         min_length=1,
         max_length=50
+    ),
+
+    search: str | None = Query(
+        default=None,
+        min_length=1,
+        max_length=100
+    ),
+
+    start_date: date | None = None,
+
+    end_date: date | None = None,
+
+    min_amount: Decimal | None = Query(
+        default=None,
+        ge=0
+    ),
+
+    max_amount: Decimal | None = Query(
+        default=None,
+        ge=0
+    ),
+
+    sort_by: Literal[
+        "expense_date", "amount", "title", "id"
+    ] = "expense_date",
+
+    sort_order: Literal[
+        "asc", "desc"
+    ] = "desc",
+
+    page: int = Query(
+        default=1,
+        ge=1
+    ),
+
+    page_size: int = Query(
+        default=10,
+        ge=1,
+        le=100
     )
 ):
 
-    return expense_service.list_expenses(category)
+    # Validate date range
+    if (
+        start_date is not None
+        and end_date is not None
+        and start_date > end_date
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="start_date must be on or before end_date"
+        )
+
+    # Validate amount range
+    if (
+        min_amount is not None
+        and max_amount is not None
+        and min_amount > max_amount
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="min_amount must not exceed max_amount"
+        )
+
+    return expense_service.search_expenses(
+        category=category,
+        search=search,
+        start_date=start_date,
+        end_date=end_date,
+        min_amount=min_amount,
+        max_amount=max_amount,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size
+    )
 
 
 # GET FINANCIAL SUMMARY

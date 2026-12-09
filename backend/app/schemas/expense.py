@@ -28,3 +28,10 @@ class ExpenseSummary(BaseModel):
     average_expense: Decimal
     highest_expense: Decimal
     category_breakdown: dict[str, Decimal]
+    
+class ExpensePage(BaseModel):
+    items: list[ExpenseResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int

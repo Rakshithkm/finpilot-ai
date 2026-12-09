@@ -4,7 +4,7 @@ from app.routers.expenses import router as expense_router
 app = FastAPI(
     title="FinPilot AI",
     description="AI-powered personal finance platform",
-    version="0.3.0"
+    version="0.4.0"
 )
 
 app.include_router(expense_router)
